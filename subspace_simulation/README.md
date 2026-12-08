@@ -1,0 +1,89 @@
+# Subspace simulation
+
+Exact simulation of the continuous-time quantum walk restricted to the
+**feasible vertex covers** of the graph. `numpy`, `scipy.sparse` and
+`networkx` only — no Qiskit.
+
+This is the engine behind the large-scale results. The Qiskit implementation
+in `src/quantum_greedy_mvc/` is the reference definition; this is the same
+algorithm in a representation that reaches **n ≈ 30** instead of **n ≈ 20**.
+
+## Why it is exact, and why it is fast
+
+The mixer is neighbour-controlled: a vertex may only flip out of the cover when
+all of its neighbours are in the cover. So the walk can never leave the set of
+valid covers, and all amplitude outside that set is permanently zero. Carrying
+it is waste.
+
+| n | feasible covers | 2ⁿ | saving |
+|---|---|---|---|
+| 14 | 399 | 16,384 | 41× |
+| 18 | 2,459 | 262,144 | 107× |
+| 22 | 13,992 | 4,194,304 | 300× |
+| 26 | 72,111 | 67,108,864 | 931× |
+| 30 | ~456,000 (median) | 1,073,741,824 | ~2400× |
+
+A change of basis, not an approximation.
+
+## Usage
+
+```python
+import numpy as np, networkx as nx
+from ctqw_subspace import qpg_ldf_subspace, qeg_ldf_subspace
+
+G = nx.random_regular_graph(3, 18, seed=0)
+BETA = 10 * np.pi / 16          # the operating point -- pass it explicitly
+
+qpg_ldf_subspace(G, p=8, beta=BETA)                                  # scalar beta
+qeg_ldf_subspace(G, beta_values_init={v: BETA for v in G}, p=8)      # per-vertex dict
+```
+
+`quickstart.ipynb` walks through all four variants, the scaling, and the
+operating point.
+
+## The four variants
+
+|  | LDF — argmin, take that vertex | SDF — argmax, take its neighbours |
+|---|---|---|
+| **QPG** (marginal, 1 state/step) | `qpg_ldf_subspace` | `qpg_sdf_subspace` |
+| **QEG** (pinned trial energy, n states/step) | `qeg_ldf_subspace` | `qeg_sdf_subspace` |
+
+LDF / SDF name the **vertex-selection rule**, not the gate ordering.
+
+## ⚠️ Operating point — do not use the defaults
+
+Walk time is `t = k·π/16`, and `beta` in this code **is** that product.
+
+**The established point is `k = 10`, i.e. `beta = 10*np.pi/16 ≈ 1.9635`.**
+
+> The module default is `beta = np.pi/4`, which is **k = 4** and outside the
+> useful window. There the algorithm gets *worse* with increasing depth,
+> inverting the real trend. Measured, QPG LDF, 20 × 3-regular n=18, mean cover:
+>
+> | k | p=1 | p=2 | p=4 | p=8 | p=1→p=8 |
+> |---|---|---|---|---|---|
+> | 4 | 10.950 | 11.150 | 11.100 | 11.050 | **+0.100** |
+> | 10 | 10.750 | 10.650 | 10.500 | 10.450 | −0.300 |
+
+**Depth:** `p = 8`, or `p = "inf"` for the exact limit. **`p = 1` is not a
+meaningful operating point.**
+
+**At `p = "inf"` pass `tol = 0`.** The marginals become exactly degenerate
+there and the default `1e-8` early exit returns *invalid* covers.
+
+## Relation to the Qiskit solver in this repository
+
+Same algorithm, two representations. The Qiskit path builds explicit
+neighbour-controlled `RX` gates with per-layer angle `2β/p`; this one
+propagates a sparse operator over the cover set. **`evolution_time` there and
+`beta` here are the same quantity** — so the canonical value is ≈ 1.9635.
+
+Two details differ and can make finite-`p` results diverge even at the same
+operating point: the Qiskit solver adds a degree tie-break to the arg-min, and
+the two apply their Trotter layers in different vertex orders. Both vanish as
+`p → ∞`.
+
+## Dependencies
+
+`numpy`, `scipy`, `networkx`. Note **scipy** is not currently in the
+repository's base dependencies — it would need adding for this folder.
