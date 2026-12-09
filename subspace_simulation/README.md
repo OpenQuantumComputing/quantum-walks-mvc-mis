@@ -32,14 +32,22 @@ import numpy as np, networkx as nx
 from ctqw_subspace import qpg_ldf_subspace, qeg_ldf_subspace
 
 G = nx.random_regular_graph(3, 18, seed=0)
-BETA = 10 * np.pi / 16          # the operating point -- pass it explicitly
+T = 10 * np.pi / 16             # the walk time -- pass it explicitly
 
-qpg_ldf_subspace(G, p=8, beta=BETA)                                  # scalar beta
-qeg_ldf_subspace(G, beta_values_init={v: BETA for v in G}, p=8)      # per-vertex dict
+qpg_ldf_subspace(G, p=8, t=T)                       # scalar
+qeg_ldf_subspace(G, t=T, p=8)                       # scalar, or a per-vertex dict
+qeg_ldf_subspace(G, t={v: T for v in G}, p=8)
 ```
 
-`quickstart.ipynb` walks through all four variants, the scaling, and the
-operating point.
+`t` is the **walk time**. Earlier versions of this module called the same
+argument `beta`, after the QAOA mixer angle. The old keyword names (`beta`,
+`beta_schedule`, `beta_values_init`) are still accepted everywhere and mean
+exactly the same thing, so existing call sites keep working; passing both names
+at once raises `TypeError`.
+
+`run_subspace.ipynb` is the worked demonstration: it loads one instance from
+`graphs/` and runs QEG-LDF on it, then the other three variants, then a
+20-instance sample giving mean AR and P(optimal).
 
 ## The four variants
 
@@ -52,11 +60,11 @@ LDF / SDF name the **vertex-selection rule**, not the gate ordering.
 
 ## ⚠️ Operating point — do not use the defaults
 
-Walk time is `t = k·π/16`, and `beta` in this code **is** that product.
+The walk time is `t = k·π/16`.
 
-**The established point is `k = 10`, i.e. `beta = 10*np.pi/16 ≈ 1.9635`.**
+**The established point is `k = 10`, i.e. `t = 10*np.pi/16 ≈ 1.9635`.**
 
-> The module default is `beta = np.pi/4`, which is **k = 4** and outside the
+> The module default is `t = np.pi/4`, which is **k = 4** and outside the
 > useful window. There the algorithm gets *worse* with increasing depth,
 > inverting the real trend. Measured, QPG LDF, 20 × 3-regular n=18, mean cover:
 >
@@ -74,9 +82,9 @@ there and the default `1e-8` early exit returns *invalid* covers.
 ## Relation to the Qiskit solver in this repository
 
 Same algorithm, two representations. The Qiskit path builds explicit
-neighbour-controlled `RX` gates with per-layer angle `2β/p`; this one
+neighbour-controlled `RX` gates with per-layer angle `2t/p`; this one
 propagates a sparse operator over the cover set. **`evolution_time` there and
-`beta` here are the same quantity** — so the canonical value is ≈ 1.9635.
+`t` here are the same quantity** — so the canonical value is ≈ 1.9635.
 
 Two details differ and can make finite-`p` results diverge even at the same
 operating point: the Qiskit solver adds a degree tie-break to the arg-min, and
