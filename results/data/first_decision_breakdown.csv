@@ -1,0 +1,17 @@
+scorer,outcome,share,count,gap_median
+QEG,both safe,0.95222,857,0.07767
+QEG,top only,0.02667,24,0.13706
+QEG,second only,0.01556,14,0.06654
+QEG,neither,0.00556,5,0.09647
+QPG,both safe,0.83444,751,0.05171
+QPG,top only,0.09333,84,0.06011
+QPG,second only,0.04333,39,0.04546
+QPG,neither,0.02889,26,0.04861
+BP-energy,both safe,0.88556,797,0.03802
+BP-energy,top only,0.04,36,0.05838
+BP-energy,second only,0.03778,34,0.03118
+BP-energy,neither,0.03667,33,0.01448
+BP,both safe,0.50333,453,
+BP,top only,0.20889,188,
+BP,second only,0.17667,159,
+BP,neither,0.11111,100,
